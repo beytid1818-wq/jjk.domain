@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>JJK PRO FIXED</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+body { margin:0; background:black; overflow:hidden; }
+
+#text {
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  font-size:50px;
+  display:none;
+  text-shadow:0 0 30px;
+}
+
+canvas { position:absolute; }
+</style>
+</head>
+
+<body>
+
+<video id="video" style="display:none;"></video>
+<canvas id="canvas"></canvas>
+<div id="text"></div>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const text = document.getElementById('text');
+
+// 👉 el açık mı kontrol
+function isOpen(hand, tip, base) {
+  return hand[tip].y < hand[base].y;
+}
+
+// 👉 gesture algılama
+function detectGesture(hand) {
+  const fingers = [
+    isOpen(hand,8,6),
+    isOpen(hand,12,10),
+    isOpen(hand,16,14),
+    isOpen(hand,20,18)
+  ];
+
+  const count = fingers.filter(f => f).length;
+
+  if (count === 0) return "fist";
+  if (count === 1 && fingers[0]) return "one";
+  if (count === 2 && fingers[0] && fingers[1]) return "two";
+  if (count >= 4) return "open";
+
+  return "unknown";
+}
+
+const hands = new Hands({
+  locateFile: file => https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}
+});
+
+hands.setOptions({
+  maxNumHands: 1,
+  modelComplexity: 1,
+  minDetectionConfidence: 0.8,
+  minTrackingConfidence: 0.8
+});
+
+hands.onResults(results => {
+
+  // ⚠️ güvenlik kontrolü
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+    text.style.display = "none";
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    return;
+  }
+
+  // canvas video boyutuna eşitlenir
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  const hand = results.multiHandLandmarks[0];
+  const gesture = detectGesture(hand);
+
+  text.style.display = "block";
+
+  if (gesture === "fist") {
+    text.innerHTML = "DOMAIN EXPANSION";
+    text.style.color = "red";
+    ctx.fillStyle = "rgba(255,0,0,0.25)";
+  }
+
+  else if (gesture === "one") {
+    text.innerHTML = "BLUE";
+    text.style.color = "cyan";
+    ctx.fillStyle = "rgba(0,150,255,0.25)";
+  }
+
+  else if (gesture === "two") {
+    text.innerHTML = "PURPLE";
+    text.style.color = "violet";
+    ctx.fillStyle = "rgba(150,0,255,0.25)";
+  }
+
+  else {
+    text.style.display = "none";
+    return;
+  }
+
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+});
+
+// kamera başlat
+const camera = new Camera(video, {
+  onFrame: async () => {
+    await hands.send({image: video});
+  },
+  width: 640,
+  height: 480
+});
+
+camera.start();
+</script>
+
+</body>
+</html>
